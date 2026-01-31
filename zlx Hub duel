@@ -1,0 +1,240 @@
+-- zlx Hub | AIR WALK + AVATAR BOX ESP | NO SPIN + LOADING
+
+---------------- SERVICES ----------------
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+local player = Players.LocalPlayer
+
+---------------- SETTINGS ----------------
+local NORMAL_SPEED = 16
+local FAST_SPEED   = 26
+local NORMAL_JUMP  = 50
+local JUMP_POWER   = 70
+local AIR_HEIGHT   = 4
+local LOAD_TIME    = 2.5
+
+---------------- STATES ----------------
+local speedOn, jumpOn, airOn, espOn = false,false,false,false
+local hum, hrp
+local airPart
+local espBoxes = {}
+
+-------------------------------------------------
+-- LOADING SCREEN
+-------------------------------------------------
+local loadingGui = Instance.new("ScreenGui", player.PlayerGui)
+loadingGui.IgnoreGuiInset = true
+loadingGui.ResetOnSpawn = false
+
+local bg = Instance.new("Frame", loadingGui)
+bg.Size = UDim2.fromScale(1,1)
+bg.BackgroundColor3 = Color3.fromRGB(15,15,20)
+
+local txt = Instance.new("TextLabel", bg)
+txt.Size = UDim2.fromScale(1,1)
+txt.BackgroundTransparency = 1
+txt.TextWrapped = true
+txt.Text = "zlx Hub\n\nJoin Discord for Updates!\n\ndiscord.gg/WhZjXme5fc"
+txt.Font = Enum.Font.GothamBlack
+txt.TextSize = 26
+txt.TextColor3 = Color3.fromRGB(180,120,255)
+
+task.wait(LOAD_TIME)
+loadingGui:Destroy()
+
+-------------------------------------------------
+-- CHARACTER LOAD
+-------------------------------------------------
+local function onChar(char)
+	hum = char:WaitForChild("Humanoid")
+	hrp = char:WaitForChild("HumanoidRootPart")
+
+	hum.UseJumpPower = true
+	hum.WalkSpeed = NORMAL_SPEED
+	hum.JumpPower = NORMAL_JUMP
+end
+
+player.CharacterAdded:Connect(onChar)
+if player.Character then onChar(player.Character) end
+
+-------------------------------------------------
+-- GUI CLEAN
+-------------------------------------------------
+pcall(function()
+	if player.PlayerGui:FindFirstChild("zlxHub") then
+		player.PlayerGui.zlxHub:Destroy()
+	end
+end)
+
+-------------------------------------------------
+-- GUI
+-------------------------------------------------
+local gui = Instance.new("ScreenGui", player.PlayerGui)
+gui.Name = "zlxHub"
+gui.ResetOnSpawn = false
+
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.fromOffset(320,270)
+frame.Position = UDim2.fromScale(0.5,0.55)
+frame.AnchorPoint = Vector2.new(0.5,0.5)
+frame.BackgroundColor3 = Color3.fromRGB(18,18,26)
+frame.Active = true
+frame.Draggable = true
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0,16)
+
+local title = Instance.new("TextLabel", frame)
+title.Size = UDim2.new(1,0,0,44)
+title.BackgroundTransparency = 1
+title.Text = "zlx Hub"
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 24
+title.TextColor3 = Color3.fromRGB(180,120,255)
+
+-------------------------------------------------
+-- BUTTON CREATOR
+-------------------------------------------------
+local function makeBtn(text,y)
+	local b = Instance.new("TextButton", frame)
+	b.Size = UDim2.new(1,-36,0,38)
+	b.Position = UDim2.new(0,18,0,y)
+	b.Text = text.." : OFF"
+	b.Font = Enum.Font.GothamMedium
+	b.TextSize = 14
+	b.BackgroundColor3 = Color3.fromRGB(32,32,44)
+	b.TextColor3 = Color3.new(1,1,1)
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0,10)
+	return b
+end
+
+local speedBtn = makeBtn("Speed",60)
+local jumpBtn  = makeBtn("Jump",108)
+local airBtn   = makeBtn("Air Walk",156)
+local espBtn   = makeBtn("ESP Box",204)
+
+-------------------------------------------------
+-- SPEED
+-------------------------------------------------
+RunService.Heartbeat:Connect(function()
+	if speedOn and hum then
+		hum.WalkSpeed = FAST_SPEED
+	end
+end)
+
+-------------------------------------------------
+-- JUMP
+-------------------------------------------------
+local function applyJump()
+	if hum then
+		hum.JumpPower = jumpOn and JUMP_POWER or NORMAL_JUMP
+	end
+end
+
+-------------------------------------------------
+-- AIR WALK (INVISIBLE PLATFORM)
+-------------------------------------------------
+local function startAir()
+	if airPart then airPart:Destroy() end
+	airPart = Instance.new("Part")
+	airPart.Size = Vector3.new(6,1,6)
+	airPart.Anchored = true
+	airPart.CanCollide = true
+	airPart.Transparency = 1
+	airPart.Parent = workspace
+end
+
+local function stopAir()
+	if airPart then airPart:Destroy() airPart=nil end
+end
+
+RunService.RenderStepped:Connect(function()
+	if airOn and airPart and hrp then
+		airPart.Position = hrp.Position - Vector3.new(0, AIR_HEIGHT, 0)
+	end
+end)
+
+-------------------------------------------------
+-- BOX ESP (Drawing)
+-------------------------------------------------
+local function clearESP()
+	for _,box in pairs(espBoxes) do
+		box:Remove()
+	end
+	espBoxes = {}
+end
+
+local function createBox(plr)
+	if plr == player then return end
+	local box = Drawing.new("Square")
+	box.Thickness = 2
+	box.Color = Color3.fromRGB(255,80,80)
+	box.Filled = false
+	box.Visible = false
+	espBoxes[plr] = box
+end
+
+for _,plr in ipairs(Players:GetPlayers()) do
+	createBox(plr)
+end
+
+Players.PlayerAdded:Connect(createBox)
+Players.PlayerRemoving:Connect(function(plr)
+	if espBoxes[plr] then
+		espBoxes[plr]:Remove()
+		espBoxes[plr] = nil
+	end
+end)
+
+RunService.RenderStepped:Connect(function()
+	if not espOn then
+		for _,box in pairs(espBoxes) do
+			box.Visible = false
+		end
+		return
+	end
+
+	for plr,box in pairs(espBoxes) do
+		local char = plr.Character
+		local hrp2 = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp2 then
+			local pos, onScreen = Camera:WorldToViewportPoint(hrp2.Position)
+			if onScreen then
+				local size = Vector2.new(36,56)
+				box.Size = size
+				box.Position = Vector2.new(pos.X - size.X/2, pos.Y - size.Y/2)
+				box.Visible = true
+			else
+				box.Visible = false
+			end
+		else
+			box.Visible = false
+		end
+	end
+end)
+
+-------------------------------------------------
+-- BUTTON EVENTS
+-------------------------------------------------
+speedBtn.MouseButton1Click:Connect(function()
+	speedOn = not speedOn
+	speedBtn.Text = speedOn and "Speed : ON" or "Speed : OFF"
+	if not speedOn and hum then hum.WalkSpeed = NORMAL_SPEED end
+end)
+
+jumpBtn.MouseButton1Click:Connect(function()
+	jumpOn = not jumpOn
+	jumpBtn.Text = jumpOn and "Jump : ON" or "Jump : OFF"
+	applyJump()
+end)
+
+airBtn.MouseButton1Click:Connect(function()
+	airOn = not airOn
+	airBtn.Text = airOn and "Air Walk : ON" or "Air Walk : OFF"
+	if airOn then startAir() else stopAir() end
+end)
+
+espBtn.MouseButton1Click:Connect(function()
+	espOn = not espOn
+	espBtn.Text = espOn and "ESP Box : ON" or "ESP Box : OFF"
+	if not espOn then clearESP() end
+end)
